@@ -38,3 +38,21 @@ test('renderLoginPage renders escaped Telegram widget when TELEGRAM_BOT_USERNAME
   assert.equal(html.includes('data-telegram-login="FamoTestBot"'), true);
   assert.equal(html.includes('https://telegram.org/js/telegram-widget.js?22'), true);
 });
+
+test('sanitizeReturnUrl accepts exact allowlisted shelf, manager, and teacher origins and rejects spoofed subdomains', () => {
+  assert.equal(sanitizeReturnUrl('https://shelf.famoacademy.ir/'), 'https://shelf.famoacademy.ir/');
+  assert.equal(sanitizeReturnUrl('https://manager.famoacademy.ir/team'), 'https://manager.famoacademy.ir/team');
+  assert.equal(sanitizeReturnUrl('https://teacher.famoacademy.ir/classes?id=4'), 'https://teacher.famoacademy.ir/classes?id=4');
+
+  assert.equal(sanitizeReturnUrl('https://shelf.famoacademy.ir.evil.com/'), '');
+  assert.equal(sanitizeReturnUrl('https://evil.example/?next=https://teacher.famoacademy.ir/'), '');
+
+  const html = renderLoginPage({
+    env: { TELEGRAM_BOT_USERNAME: 'FamoTestBot' },
+    returnUrl: 'https://teacher.famoacademy.ir/dashboard',
+  });
+  assert.equal(
+    html.includes('window.FAMO_LOGIN_RETURN_URL = "https://teacher.famoacademy.ir/dashboard"'),
+    true,
+  );
+});

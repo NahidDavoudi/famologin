@@ -9,6 +9,7 @@ import {
     resolveChannelUiState,
     toPersianDigits,
 } from './admin-2fa-helpers.js';
+import { resolvePostLoginRedirect } from './redirect-helpers.js';
 
 const OTP_LENGTH = 6;
 const TELEGRAM_HINT_TEXT = 'اگر ویجت باز نشد، اتصال به تلگرام/فیلترشکن را بررسی و دوباره تلاش کنید.';
@@ -24,42 +25,16 @@ function resolveAsset(path) {
 }
 
 /**
- * Role-based post-login destination resolver.
- * Students route to dashboardUrl; admins, supporters, and teachers route to adminUrl.
+ * Role-based post-login destination resolver using strict allowlist matching.
+ * Never falls back to /admin/ when return_url is invalid or role is non-admin/unsupported.
  */
-function destination(user) {
-    const isStudent = user && user.role === 'student';
-    const roleHome = isStudent
-        ? window.APP_CONFIG?.dashboardUrl
-        : window.APP_CONFIG?.adminUrl;
-
-    // Only these panel segments may be honored from a return URL, so a student
-    // can never be bounced back into an admin-only guard.
-    const panelHomes = isStudent
-        ? { dashboard: window.APP_CONFIG?.dashboardUrl }
-        : { admin: window.APP_CONFIG?.adminUrl, plan: window.APP_CONFIG?.planUrl };
-
-    const returnUrl = window.FAMO_LOGIN_RETURN_URL;
-    if (returnUrl) {
-        try {
-            const parsed = new URL(returnUrl, window.location.origin);
-            const segments = parsed.pathname.split('/').filter(Boolean);
-            if (parsed.origin === window.location.origin) {
-                for (let i = segments.length - 1; i >= 0; i -= 1) {
-                    const home = panelHomes[segments[i]];
-                    if (home) {
-                        const panelPath = segments.slice(i + 1).join('/');
-                        const suffix = [panelPath, parsed.search, parsed.hash].filter(Boolean).join('');
-                        return `${home}/${suffix}`;
-                    }
-                }
-            }
-        } catch {
-            // Invalid return URLs fall back to the role's configured panel home.
-        }
-    }
-
-    return roleHome || (isStudent ? '/dashboard/' : '/admin/');
+function resolveRedirect(user) {
+    return resolvePostLoginRedirect({
+        user,
+        returnUrl: window.FAMO_LOGIN_RETURN_URL || '',
+        clientConfig: window.APP_CONFIG || {},
+        source: new URLSearchParams(window.location.search).get('source') || '',
+    });
 }
 
 function initUnifiedAuth() {
@@ -566,6 +541,15 @@ function initUnifiedAuth() {
 
     function handleAuthSuccess(result) {
         clearTimers();
+        const redirectResult = resolveRedirect(result && result.user);
+        if (!redirectResult.ok || !redirectResult.url) {
+            setButtonLoading(loginSubmitBtn, false);
+            setButtonLoading(registerSubmitBtn, false);
+            setButtonLoading(verifySubmitBtn, false);
+            showError('نقش کاربری شما برای ورود به این پنل تعریف نشده است. لطفاً با پشتیبانی تماس بگیرید.');
+            return;
+        }
+
         const remainingRecovery =
             typeof result.remaining_recovery_codes === 'number'
                 ? result.remaining_recovery_codes
@@ -580,7 +564,7 @@ function initUnifiedAuth() {
         if (registerSubmitBtn) registerSubmitBtn.disabled = true;
         if (verifySubmitBtn) verifySubmitBtn.disabled = true;
 
-        const targetUrl = destination(result.user);
+        const targetUrl = redirectResult.url;
         redirectTimerId = window.setTimeout(() => {
             transport.redirect(targetUrl);
         }, 450);
@@ -593,9 +577,14 @@ function initUnifiedAuth() {
             transport.redirect(data.bot_redirect_url);
             return;
         }
+        const redirectResult = resolveRedirect(data && data.user);
+        if (!redirectResult.ok || !redirectResult.url) {
+            showError('نقش کاربری شما برای ورود به این پنل تعریف نشده است. لطفاً با پشتیبانی تماس بگیرید.');
+            return;
+        }
         showSuccess('اتصال با موفقیت انجام شد. در حال انتقال…');
         redirectTimerId = window.setTimeout(() => {
-            transport.redirect(destination(data.user));
+            transport.redirect(redirectResult.url);
         }, 350);
     }
 
@@ -1228,7 +1217,10 @@ function initUnifiedAuth() {
         if (!TELEGRAM_SOURCE) {
             transport.getMe().then((user) => {
                 if (user) {
-                    transport.redirect(destination(user));
+                    const redirectResult = resolveRedirect(user);
+                    if (redirectResult.ok && redirectResult.url) {
+                        transport.redirect(redirectResult.url);
+                    }
                 }
             });
         }

@@ -50,3 +50,32 @@ test('safeJsonForScript escapes HTML-sensitive characters to prevent script brea
   assert.equal(encoded.includes('\\u0026'), true);
   assert.equal(encoded.includes('\\u0027'), true);
 });
+
+test('createFamoConfig exposes shelfUrl, managerUrl, teacherUrl, allowedReturnUrls, and appMode', () => {
+  const cfg = createFamoConfig({
+    APP_MODE: 'staging',
+    SHELF_URL: 'https://staging-shelf.famoacademy.ir/',
+    MANAGER_URL: 'https://staging-manager.famoacademy.ir/',
+    TEACHER_URL: 'https://staging-teacher.famoacademy.ir/',
+    ALLOWED_RETURN_URLS: 'https://extra.famoacademy.ir/, https://ops.famoacademy.ir/panel/',
+  });
+
+  assert.equal(cfg.appMode(), 'staging');
+  assert.equal(cfg.shelfUrl(), 'https://staging-shelf.famoacademy.ir');
+  assert.equal(cfg.managerUrl(), 'https://staging-manager.famoacademy.ir');
+  assert.equal(cfg.teacherUrl(), 'https://staging-teacher.famoacademy.ir');
+  assert.deepEqual(cfg.allowedReturnUrls(), [
+    'https://extra.famoacademy.ir',
+    'https://ops.famoacademy.ir/panel',
+  ]);
+
+  const client = cfg.clientConfig();
+  assert.equal(client.appMode, 'staging');
+  assert.equal(client.shelfUrl, 'https://staging-shelf.famoacademy.ir');
+  assert.equal(client.managerUrl, 'https://staging-manager.famoacademy.ir');
+  assert.equal(client.teacherUrl, 'https://staging-teacher.famoacademy.ir');
+  assert.deepEqual(client.allowedReturnUrls, [
+    'https://extra.famoacademy.ir',
+    'https://ops.famoacademy.ir/panel',
+  ]);
+});

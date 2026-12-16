@@ -1,4 +1,5 @@
 import { createFamoConfig, safeJsonForScript, type EnvSource } from './config.ts';
+import { validateReturnUrl } from '../assets/js/redirect-helpers.js';
 
 export interface RenderLoginPageOptions {
   source?: unknown;
@@ -18,31 +19,31 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#039;');
 }
 
+export interface SanitizeReturnUrlOptions {
+  env?: EnvSource;
+}
+
 /**
- * Mirrors index.php's return_url sanitization: allows only same-origin relative
- * paths starting with a single '/' and never protocol-relative or external URLs.
+ * Strictly validates return_url against exact allowlisted origins + boundary-aware
+ * path prefixes (or safe same-origin panel relative paths), blocking open redirects.
  */
-export function sanitizeReturnUrl(rawReturnUrl: unknown, source?: unknown): string {
-  const candidate = source === 'telegram' ? 'https://t.me/NadEdu_bot' : rawReturnUrl;
-
-  if (typeof candidate !== 'string' || candidate === '') {
+export function sanitizeReturnUrl(
+  rawReturnUrl: unknown,
+  source?: unknown,
+  options: SanitizeReturnUrlOptions = {},
+): string {
+  if (source === 'telegram') {
     return '';
   }
 
-  if (!candidate.startsWith('/') || candidate.startsWith('//') || candidate.includes('\\')) {
-    return '';
-  }
+  const config = createFamoConfig(options.env ?? process.env);
+  const result = validateReturnUrl(rawReturnUrl, {
+    clientConfig: config.clientConfig(),
+    appMode: config.appMode(),
+    source,
+  });
 
-  try {
-    const parsed = new URL(candidate, 'http://localhost');
-    if (parsed.origin !== 'http://localhost') {
-      return '';
-    }
-  } catch {
-    return '';
-  }
-
-  return candidate;
+  return result.valid ? result.url : '';
 }
 
 function renderOtpSlots(): string {
@@ -86,8 +87,9 @@ function renderPreviewToolbar(): string {
 }
 
 export function renderLoginPage(options: RenderLoginPageOptions = {}): string {
-  const config = createFamoConfig(options.env ?? process.env);
-  const returnUrl = sanitizeReturnUrl(options.returnUrl, options.source);
+  const envSource = options.env ?? process.env;
+  const config = createFamoConfig(envSource);
+  const returnUrl = sanitizeReturnUrl(options.returnUrl, options.source, { env: envSource });
   const telegramBotUsername = config.telegramBotUsername();
   const dir = options.dir === 'ltr' ? 'ltr' : 'rtl';
   const preview = Boolean(options.preview);

@@ -19,7 +19,12 @@ export function createApp(env: EnvSource = process.env): Express {
 
   const handleLoginPage = (forcePreview: boolean) => (req: Request, res: Response) => {
     const source = typeof req.query.source === 'string' ? req.query.source : '';
-    const returnUrl = typeof req.query.return_url === 'string' ? req.query.return_url : '';
+    const returnUrl =
+      typeof req.query.return_url === 'string'
+        ? req.query.return_url
+        : typeof req.query.redirect === 'string'
+          ? req.query.redirect
+          : '';
     const dir = req.query.dir === 'ltr' ? 'ltr' : 'rtl';
     const preview = forcePreview || req.query.preview === '1';
 

@@ -8,7 +8,7 @@
     "build": "tsc --noEmit",
     "start": "node server.ts",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/config.test.ts src/renderLoginPage.test.ts"
+    "test": "tsx --test src/config.test.ts src/renderLoginPage.test.ts src/admin2faHelpers.test.ts src/redirectHelpers.test.ts"
   },
   "dependencies": {
     "@types/express": "^5.0.6",

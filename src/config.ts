@@ -3,6 +3,7 @@ import fs from 'node:fs';
 export type EnvSource = Record<string, string | undefined>;
 
 export interface FamoClientConfig {
+  appMode: string;
   assetUrl: string;
   apiUrl: string;
   telegramBotUsername: string;
@@ -11,6 +12,10 @@ export interface FamoClientConfig {
   dashboardUrl?: string;
   loginUrl?: string;
   planUrl?: string;
+  shelfUrl?: string;
+  managerUrl?: string;
+  teacherUrl?: string;
+  allowedReturnUrls?: string[];
 }
 
 export interface FamoConfig {
@@ -25,6 +30,10 @@ export interface FamoConfig {
   dashboardUrl: () => string;
   loginUrl: () => string;
   planUrl: () => string;
+  shelfUrl: () => string;
+  managerUrl: () => string;
+  teacherUrl: () => string;
+  allowedReturnUrls: () => string[];
   telegramBotUsername: () => string;
   clientConfig: () => FamoClientConfig;
   configScript: () => string;
@@ -123,27 +132,50 @@ export function createFamoConfig(envSource: EnvSource = process.env): FamoConfig
   const dashboardUrl = (): string => stripTrailingSlashes(env('DASHBOARD_URL', ''));
   const loginUrl = (): string => stripTrailingSlashes(env('LOGIN_URL', ''));
   const planUrl = (): string => stripTrailingSlashes(env('PLAN_URL', ''));
+  const shelfUrl = (): string => stripTrailingSlashes(env('SHELF_URL', ''));
+  const managerUrl = (): string =>
+    stripTrailingSlashes(env('MANAGER_URL', env('INTERNAL_MANAGER_URL', '')));
+  const teacherUrl = (): string => stripTrailingSlashes(env('TEACHER_URL', ''));
+  const allowedReturnUrls = (): string[] =>
+    env('ALLOWED_RETURN_URLS', '')
+      .split(',')
+      .map((item) => stripTrailingSlashes(item.trim()))
+      .filter(Boolean);
   const telegramBotUsername = (): string => env('TELEGRAM_BOT_USERNAME', '');
 
   const clientConfig = (): FamoClientConfig => {
     const config: FamoClientConfig = {
+      appMode: appMode(),
       assetUrl: assetBase(),
       apiUrl: apiUrl(),
       telegramBotUsername: telegramBotUsername(),
     };
 
-    const optionalUrls: Array<[keyof Omit<FamoClientConfig, 'assetUrl' | 'apiUrl' | 'telegramBotUsername'>, string]> = [
+    const optionalUrls: Array<
+      [
+        'publicUrl' | 'adminUrl' | 'dashboardUrl' | 'loginUrl' | 'planUrl' | 'shelfUrl' | 'managerUrl' | 'teacherUrl',
+        string,
+      ]
+    > = [
       ['publicUrl', publicUrl()],
       ['adminUrl', adminUrl()],
       ['dashboardUrl', dashboardUrl()],
       ['loginUrl', loginUrl()],
       ['planUrl', planUrl()],
+      ['shelfUrl', shelfUrl()],
+      ['managerUrl', managerUrl()],
+      ['teacherUrl', teacherUrl()],
     ];
 
     for (const [key, url] of optionalUrls) {
       if (url !== '') {
         config[key] = url;
       }
+    }
+
+    const extraReturnUrls = allowedReturnUrls();
+    if (extraReturnUrls.length > 0) {
+      config.allowedReturnUrls = extraReturnUrls;
     }
 
     return config;
@@ -166,6 +198,10 @@ export function createFamoConfig(envSource: EnvSource = process.env): FamoConfig
     dashboardUrl,
     loginUrl,
     planUrl,
+    shelfUrl,
+    managerUrl,
+    teacherUrl,
+    allowedReturnUrls,
     telegramBotUsername,
     clientConfig,
     configScript,
