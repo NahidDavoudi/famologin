@@ -1,0 +1,37 @@
+# Docker Compose service for the Famo Login portal (auth.famoacademy.ir).
+#
+# The image is built and pushed to GHCR by .github/workflows/docker-publish.yml.
+# The VPS only pulls that image — no source files or bind mounts are needed.
+#
+#   docker compose pull famo-login
+#   docker compose up -d famo-login
+#
+# `FAMO_LOGIN_IMAGE` must match the image the workflow pushes
+# (`ghcr.io/nahiddavoudi/famologin:latest`).
+
+services:
+  famo-login:
+    image: ${FAMO_LOGIN_IMAGE:-ghcr.io/nahiddavoudi/famologin:latest}
+    container_name: famo-login
+    pull_policy: always
+    restart: unless-stopped
+    env_file: ./.env
+    environment:
+      TZ: Asia/Tehran
+      PORT: "3000"
+    expose:
+      - "3000"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\"",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks: [proxy]
+
+networks:
+  proxy:
+    external: true

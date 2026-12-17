@@ -1,0 +1,14 @@
+node_modules
+npm-debug.log*
+bun.lock
+.git
+.github
+.gitignore
+.env
+.env.*
+!.env.example
+*.md
+public
+docker-compose.yml
+Dockerfile
+.dockerignore
