@@ -214,6 +214,32 @@ const API = {
         }, { headers: COOKIE_AUTH_HEADERS });
     },
 
+    async forgotPassword({ phone, username = '' }) {
+        const payload = { phone: String(phone) };
+        if (username && String(username).trim()) {
+            payload.username = String(username).trim();
+        }
+        const res = await this.post('/auth/password/forgot', payload, { headers: COOKIE_AUTH_HEADERS });
+        return res.data || {};
+    },
+
+    async verifyResetCode({ phone, code, username = '' }) {
+        const payload = { phone: String(phone), code: String(code) };
+        if (username && String(username).trim()) {
+            payload.username = String(username).trim();
+        }
+        const res = await this.post('/auth/password/verify', payload, { headers: COOKIE_AUTH_HEADERS });
+        return res.data || {};
+    },
+
+    async resetPassword({ token, new_password }) {
+        const res = await this.post('/auth/password/reset', {
+            token: String(token),
+            new_password: String(new_password),
+        }, { headers: COOKIE_AUTH_HEADERS });
+        return res.data || {};
+    },
+
     async logout() {
         try {
             await this.post('/auth/logout', null, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });

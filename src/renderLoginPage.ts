@@ -58,6 +58,23 @@ function renderOtpSlots(): string {
   return slots.join('\n                        ');
 }
 
+/**
+ * OTP slots for the forgot-password flow. Uses a dedicated class
+ * (`forgot-otp-digit`) so the 2FA controller in login.js — which queries
+ * `.otp-digit-input` once at init — never picks these inputs up.
+ */
+function renderForgotOtpSlots(): string {
+  const slots: string[] = [];
+  for (let i = 0; i < 6; i += 1) {
+    const num = i + 1;
+    const autoComplete = i === 0 ? 'one-time-code' : 'off';
+    slots.push(
+      `<input class="forgot-otp-digit" id="forgotOtpDigit${num}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="${autoComplete}" data-forgot-otp-index="${i}" aria-label="رقم ${num} از ۶">`,
+    );
+  }
+  return slots.join('\n                        ');
+}
+
 function renderPreviewToolbar(): string {
   return `
     <aside id="authPreviewToolbar" class="preview-toolbar" aria-label="پیش‌نمایش وضعیت‌های صفحه ورود و احراز هویت دو مرحله‌ای">
@@ -208,11 +225,141 @@ ${telegramWidgetHtml}
                     <span class="error-message" role="alert"></span>
                 </div>
 
+                <div class="forgot-entry-row">
+                    <button id="forgotPasswordLink" class="subtle-link-button" type="button">فراموشی رمز عبور؟</button>
+                </div>
+
                 <button class="primary-button" type="submit" aria-busy="false">
                     <span class="btn-spinner" aria-hidden="true"></span>
                     <svg class="btn-icon icon-md icon-directional" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
                     <span class="btn-text">ورود</span>
                     <span class="btn-loading-text">در حال بررسی…</span>
+                </button>
+            </form>
+        </div>
+
+        <div id="forgotContainer" class="forgot-panel hidden">
+            <ol class="forgot-stepper" aria-label="مراحل بازیابی رمز عبور">
+                <li id="forgotStepInd1" class="forgot-step active" aria-current="step">
+                    <span class="forgot-step-num" aria-hidden="true">۱</span>
+                    <span class="forgot-step-label">شماره موبایل</span>
+                </li>
+                <li id="forgotStepInd2" class="forgot-step">
+                    <span class="forgot-step-num" aria-hidden="true">۲</span>
+                    <span class="forgot-step-label">کد پیامکی</span>
+                </li>
+                <li id="forgotStepInd3" class="forgot-step">
+                    <span class="forgot-step-num" aria-hidden="true">۳</span>
+                    <span class="forgot-step-label">رمز جدید</span>
+                </li>
+            </ol>
+
+            <div id="forgotError" class="auth-alert auth-alert-error hidden" role="alert" aria-live="assertive" aria-atomic="true" tabindex="-1">
+                <svg class="auth-alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <span id="forgotErrorText" class="auth-alert-text"></span>
+            </div>
+
+            <div id="forgotInfo" class="auth-alert auth-alert-info hidden" role="status" aria-live="polite" aria-atomic="true">
+                <svg class="auth-alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                <span id="forgotInfoText" class="auth-alert-text"></span>
+            </div>
+
+            <!-- Step 1: request OTP -->
+            <form id="forgotStep1Form" class="auth-form" novalidate>
+                <div class="input-group">
+                    <label class="auth-label" for="forgotPhone">شماره موبایل</label>
+                    <div class="auth-input-wrap">
+                        <svg class="auth-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                        <input class="auth-input" id="forgotPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="09123456789">
+                    </div>
+                    <span class="error-message" role="alert"></span>
+                </div>
+
+                <div id="forgotUsernameGroup" class="input-group hidden">
+                    <label class="auth-label" for="forgotUsername">نام کاربری (اختیاری)</label>
+                    <div class="auth-input-wrap">
+                        <svg class="auth-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
+                        <input class="auth-input" id="forgotUsername" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
+                    </div>
+                    <p class="field-helper">اگر این شماره موبایل بین چند حساب مشترک است، نام کاربری حساب خود را هم وارد کنید.</p>
+                    <span class="error-message" role="alert"></span>
+                </div>
+
+                <button id="toggleForgotUsername" class="subtle-link-button" type="button" aria-expanded="false" aria-controls="forgotUsernameGroup">شماره موبایل بین چند حساب مشترک است؟</button>
+
+                <button class="primary-button" type="submit" aria-busy="false">
+                    <span class="btn-spinner" aria-hidden="true"></span>
+                    <span class="btn-text">ارسال کد تأیید پیامکی</span>
+                    <span class="btn-loading-text">در حال ارسال…</span>
+                </button>
+
+                <button id="forgotBackToLogin" class="secondary-button" type="button">بازگشت به ورود</button>
+            </form>
+
+            <!-- Step 2: verify OTP -->
+            <form id="forgotStep2Form" class="auth-form hidden" novalidate>
+                <div class="forgot-timer-row">
+                    <span class="forgot-timer-label">ارسال به <strong id="forgotPhoneMask" class="forgot-phone-mask" dir="ltr">-</strong></span>
+                    <span class="forgot-timer-count">اعتبار کد: <span id="forgotOtpCountdown">05:00</span></span>
+                </div>
+
+                <div id="forgotOtpGroup" class="input-group">
+                    <fieldset class="otp-fieldset">
+                        <legend class="otp-legend">کد تأیید ۶ رقمی</legend>
+                        <div class="otp-slots">
+                        ${renderForgotOtpSlots()}
+                        </div>
+                    </fieldset>
+                    <span class="error-message" role="alert"></span>
+                </div>
+
+                <button class="primary-button" type="submit" aria-busy="false">
+                    <span class="btn-spinner" aria-hidden="true"></span>
+                    <span class="btn-text">تأیید کد</span>
+                    <span class="btn-loading-text">در حال بررسی…</span>
+                </button>
+
+                <div class="forgot-links-row">
+                    <button id="forgotResendBtn" class="ghost-action-button" type="button" disabled>ارسال مجدد کد</button>
+                    <button id="forgotChangePhoneBtn" class="ghost-action-button" type="button">تغییر شماره</button>
+                </div>
+            </form>
+
+            <!-- Step 3: set new password -->
+            <form id="forgotStep3Form" class="auth-form hidden" novalidate>
+                <div class="forgot-timer-row">
+                    <span class="forgot-timer-label">کد تأیید شد؛ رمز عبور جدید خود را ثبت کنید.</span>
+                    <span class="forgot-timer-count">فرصت ثبت: <span id="forgotResetCountdown">10:00</span></span>
+                </div>
+
+                <div class="input-group">
+                    <label class="auth-label" for="forgotNewPassword">رمز عبور جدید</label>
+                    <div class="auth-input-wrap">
+                        <svg class="auth-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        <input class="auth-input auth-input-password" id="forgotNewPassword" name="new_password" type="password" autocomplete="new-password" minlength="4" required>
+                        <button class="password-toggle" type="button" data-password-target="forgotNewPassword" aria-label="نمایش رمز عبور" aria-pressed="false">
+                            <img src="${eyeClosedAsset}" alt="" class="password-toggle-icon" referrerpolicy="no-referrer">
+                        </button>
+                    </div>
+                    <span class="error-message" role="alert"></span>
+                </div>
+
+                <div class="input-group">
+                    <label class="auth-label" for="forgotConfirmPassword">تکرار رمز عبور جدید</label>
+                    <div class="auth-input-wrap">
+                        <svg class="auth-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        <input class="auth-input auth-input-password" id="forgotConfirmPassword" name="confirm_password" type="password" autocomplete="new-password" minlength="4" required>
+                        <button class="password-toggle" type="button" data-password-target="forgotConfirmPassword" aria-label="نمایش رمز عبور" aria-pressed="false">
+                            <img src="${eyeClosedAsset}" alt="" class="password-toggle-icon" referrerpolicy="no-referrer">
+                        </button>
+                    </div>
+                    <span class="error-message" role="alert"></span>
+                </div>
+
+                <button class="primary-button" type="submit" aria-busy="false">
+                    <span class="btn-spinner" aria-hidden="true"></span>
+                    <span class="btn-text">ثبت رمز عبور جدید</span>
+                    <span class="btn-loading-text">در حال ثبت…</span>
                 </button>
             </form>
         </div>

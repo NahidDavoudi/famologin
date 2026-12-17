@@ -10,6 +10,7 @@ import {
     toPersianDigits,
 } from './admin-2fa-helpers.js';
 import { resolvePostLoginRedirect } from './redirect-helpers.js';
+import { initForgotPassword } from './forgot-password.js';
 
 const OTP_LENGTH = 6;
 const TELEGRAM_HINT_TEXT = 'اگر ویجت باز نشد، اتصال به تلگرام/فیلترشکن را بررسی و دوباره تلاش کنید.';
@@ -48,6 +49,7 @@ function initUnifiedAuth() {
     const loginBox = $('#loginFormContainer');
     const registerBox = $('#registerFormContainer');
     const twoFactorBox = $('#twoFactorContainer');
+    const forgotBox = $('#forgotContainer');
     const authTabs = $('#authTabs');
     const loginTab = $('#loginTab');
     const registerTab = $('#registerTab');
@@ -98,6 +100,7 @@ function initUnifiedAuth() {
     let recoveryMode = false;
     let telegramTicket = null;
     let telegram2fa = null;
+    let forgotController = null;
 
     let isLoginInFlight = false;
     let isRegisterInFlight = false;
@@ -117,6 +120,9 @@ function initUnifiedAuth() {
         verify2fa: (code, options) => API.verify2fa(code, options),
         resend2fa: () => API.resend2fa(),
         switch2faChannel: (channel) => API.switch2faChannel(channel),
+        forgotPassword: (payload) => API.forgotPassword(payload),
+        verifyResetCode: (payload) => API.verifyResetCode(payload),
+        resetPassword: (payload) => API.resetPassword(payload),
         telegramVerify: (detail) => API.telegramVerify(detail),
         telegramLink: (payload) => API.telegramLink(payload),
         telegramRegister: (payload) => API.telegramRegister(payload),
@@ -456,6 +462,7 @@ function initUnifiedAuth() {
     function setMode(mode, options = {}) {
         currentMode = mode;
         const is2fa = mode === '2fa';
+        const isForgot = mode === 'forgot';
 
         if (!is2fa) {
             currentChallenge = null;
@@ -472,10 +479,19 @@ function initUnifiedAuth() {
             setButtonLoading(verifySubmitBtn, false);
         }
 
-        if (authTabs) authTabs.classList.toggle('hidden', is2fa);
+        if (authTabs) authTabs.classList.toggle('hidden', is2fa || isForgot);
         if (loginBox) loginBox.classList.toggle('hidden', mode !== 'login');
         if (registerBox) registerBox.classList.toggle('hidden', mode !== 'register');
         if (twoFactorBox) twoFactorBox.classList.toggle('hidden', !is2fa);
+        if (forgotBox) forgotBox.classList.toggle('hidden', !isForgot);
+
+        if (forgotController) {
+            if (isForgot) {
+                forgotController.begin();
+            } else {
+                forgotController.reset();
+            }
+        }
 
         if (loginTab) {
             loginTab.classList.toggle('active', mode === 'login');
@@ -486,7 +502,7 @@ function initUnifiedAuth() {
             registerTab.setAttribute('aria-selected', mode === 'register' ? 'true' : 'false');
         }
 
-        if (!is2fa) {
+        if (mode === 'login' || mode === 'register') {
             if (cardTitle) {
                 cardTitle.textContent = mode === 'register' ? 'ایجاد حساب کاربری' : 'به فامو خوش آمدید';
             }
@@ -505,6 +521,12 @@ function initUnifiedAuth() {
         if (options.clearMessages !== false) {
             clearMessages();
         }
+    }
+
+    /** Update the card header texts (login/register restore defaults; forgot overrides). */
+    function setTitle(title, subtitle) {
+        if (cardTitle && typeof title === 'string') cardTitle.textContent = title;
+        if (cardSubtitle && typeof subtitle === 'string') cardSubtitle.textContent = subtitle;
     }
 
     function enterTwoFactorStep(challenge, options = {}) {
@@ -1194,6 +1216,13 @@ function initUnifiedAuth() {
             if (isMiddleSchool) registerField.value = 'راهنمایی';
         });
     }
+
+    forgotController = initForgotPassword({
+        transport,
+        setMode,
+        setTitle,
+        showGlobalSuccess: showSuccess,
+    });
 
     if (previewModeActive) {
         window.__FAMO_AUTH_PREVIEW__ = {

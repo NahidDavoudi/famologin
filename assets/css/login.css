@@ -417,14 +417,16 @@
 
 .input-group.error .auth-input,
 .input-group.error .auth-select,
-.input-group.error .otp-digit-input {
+.input-group.error .otp-digit-input,
+.input-group.error .forgot-otp-digit {
     border-color: var(--ds-color-error-600, #dc2626);
     background: color-mix(in srgb, var(--ds-color-error-500, #ef4444) 3%, var(--ds-color-surface, #ffffff));
 }
 
 .input-group.error .auth-input:focus,
 .input-group.error .auth-select:focus,
-.input-group.error .otp-digit-input:focus {
+.input-group.error .otp-digit-input:focus,
+.input-group.error .forgot-otp-digit:focus {
     border-color: var(--ds-color-error-600, #dc2626);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-color-error-500, #ef4444) 18%, transparent);
 }
@@ -599,7 +601,8 @@
     }
 }
 
-.otp-digit-input {
+.otp-digit-input,
+.forgot-otp-digit {
     width: 100%;
     min-width: 2.75rem;
     height: 3.375rem;
@@ -620,29 +623,34 @@
         box-shadow var(--ds-duration-fast, 150ms) var(--ds-ease-standard, cubic-bezier(0.2, 0, 0, 1));
 }
 
-.otp-digit-input:hover:not(:disabled) {
+.otp-digit-input:hover:not(:disabled),
+.forgot-otp-digit:hover:not(:disabled) {
     border-color: var(--ds-color-primary-300, #99b0c8);
 }
 
-.otp-digit-input:focus {
+.otp-digit-input:focus,
+.forgot-otp-digit:focus {
     outline: 2px solid transparent;
     background: var(--ds-color-surface, #ffffff);
     border-color: var(--ds-color-primary, #445d84);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-color-focus, #5579a3) 30%, transparent);
 }
 
-.otp-digit-input:focus-visible {
+.otp-digit-input:focus-visible,
+.forgot-otp-digit:focus-visible {
     outline: 2px solid transparent;
     border-color: var(--ds-color-primary, #445d84);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-color-focus, #5579a3) 36%, transparent);
 }
 
-.otp-digit-input.is-filled {
+.otp-digit-input.is-filled,
+.forgot-otp-digit.is-filled {
     background: var(--ds-color-surface, #ffffff);
     border-color: var(--ds-color-primary-400, #7795b5);
 }
 
-.otp-digit-input:disabled {
+.otp-digit-input:disabled,
+.forgot-otp-digit:disabled {
     opacity: 0.6;
     cursor: not-allowed;
 }
@@ -948,11 +956,148 @@ html[dir="ltr"] .icon-directional {
     .auth-input,
     .auth-select,
     .otp-digit-input,
+    .forgot-otp-digit,
     .primary-button,
     .secondary-button,
     .ghost-action-button,
     .password-toggle,
     .tab-btn {
+        transition: none;
+    }
+}
+
+/* ===== FORGOT PASSWORD (3-step SMS OTP) ===== */
+.forgot-entry-row {
+    display: flex;
+    justify-content: flex-start;
+    margin-top: -0.5rem;
+}
+
+.auth-alert-info {
+    background: color-mix(in srgb, var(--ds-color-primary, #445d84) 7%, var(--ds-color-surface, #ffffff));
+    border-color: color-mix(in srgb, var(--ds-color-primary, #445d84) 25%, transparent);
+    color: var(--ds-color-primary-800, #2a3a52);
+}
+
+.forgot-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    animation: auth-fade-slide var(--ds-duration-normal, 200ms) var(--ds-ease-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.forgot-stepper {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0;
+}
+
+.forgot-step {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    padding: 0.4rem 0.55rem;
+    border-radius: var(--ds-radius-lg, 0.5rem);
+    background: var(--ds-color-neutral-50, #fafafa);
+    border: 1px solid color-mix(in srgb, var(--ds-color-border, #e2d9c6) 60%, transparent);
+    color: var(--ds-color-neutral-500, #737373);
+    font-size: 0.75rem;
+    font-weight: 600;
+    transition:
+        background-color var(--ds-duration-fast, 150ms) var(--ds-ease-standard, cubic-bezier(0.2, 0, 0, 1)),
+        border-color var(--ds-duration-fast, 150ms) var(--ds-ease-standard, cubic-bezier(0.2, 0, 0, 1)),
+        color var(--ds-duration-fast, 150ms) var(--ds-ease-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.forgot-step-num {
+    width: 1.375rem;
+    height: 1.375rem;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: var(--ds-radius-full, 9999px);
+    background: color-mix(in srgb, var(--ds-color-border, #e2d9c6) 55%, transparent);
+    color: inherit;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.forgot-step-label {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.forgot-step.active {
+    color: var(--ds-color-primary-900, #1e2a3a);
+    border-color: var(--ds-color-primary-200, #bbccda);
+    background: color-mix(in srgb, var(--ds-color-primary, #445d84) 6%, var(--ds-color-surface, #ffffff));
+}
+
+.forgot-step.active .forgot-step-num {
+    background: var(--ds-color-primary, #445d84);
+    color: var(--ds-color-primary-foreground, #ffffff);
+}
+
+.forgot-step.done {
+    color: var(--ds-color-success-700, #047857);
+}
+
+.forgot-step.done .forgot-step-num {
+    background: color-mix(in srgb, var(--ds-color-success-500, #10b981) 16%, transparent);
+    color: var(--ds-color-success-700, #047857);
+}
+
+.forgot-timer-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    color: var(--ds-color-neutral-600, #525252);
+}
+
+.forgot-timer-label {
+    min-width: 0;
+}
+
+.forgot-timer-count {
+    flex: none;
+    font-weight: 600;
+    color: var(--ds-color-primary-800, #2a3a52);
+    font-variant-numeric: tabular-nums;
+}
+
+.forgot-phone-mask {
+    color: var(--ds-color-primary-900, #1e2a3a);
+    font-weight: 700;
+    direction: ltr;
+    unicode-bidi: isolate;
+    font-variant-numeric: tabular-nums;
+}
+
+.forgot-links-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-top: 0.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .forgot-panel {
+        animation: none;
+    }
+
+    .forgot-step {
         transition: none;
     }
 }
