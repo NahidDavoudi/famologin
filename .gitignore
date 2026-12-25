@@ -3,3 +3,11 @@ node_modules/
 .env
 uploads/
 storage/logs/*.log
+
+# Local env & DB dumps
+.env.local
+.env.*.local
+!.env.example
+famo*.sql
+*.dump.sql
+*.bak.sql
